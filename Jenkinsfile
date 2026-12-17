@@ -4,18 +4,17 @@ pipeline {
     agent any
 
     options {
-        timestamps()                       // marca de tiempo en cada línea del log
-        timeout(time: 10, unit: 'MINUTES') // evita que una ejecución quede colgada
+        timestamps()
+        timeout(time: 10, unit: 'MINUTES')
     }
 
     environment {
-        IMAGE_NAME     = 'app-cicd'        // nombre de la imagen de la aplicación
-        CONTAINER_NAME = 'app-prueba'      // contenedor del entorno de prueba
-        APP_PORT       = '5000'            // puerto publicado en el equipo
+        IMAGE_NAME     = 'app-cicd'
+        CONTAINER_NAME = 'app-prueba'
+        APP_PORT       = '5000'
     }
 
     stages {
-
         stage('Build') {
             steps {
                 echo "Construyendo la imagen ${IMAGE_NAME}:${BUILD_NUMBER}"
@@ -37,7 +36,6 @@ pipeline {
                     docker rm -f ${CONTAINER_NAME} || true
                     docker run -d --name ${CONTAINER_NAME} -p ${APP_PORT}:5000 ${IMAGE_NAME}:${BUILD_NUMBER}
                     sleep 5
-                    # Verificación rápida: la aplicación debe responder dentro del contenedor
                     docker exec ${CONTAINER_NAME} python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:5000/').read().decode())"
                 '''
             }
@@ -47,9 +45,26 @@ pipeline {
     post {
         success {
             echo "Pipeline exitoso. Aplicación disponible en http://localhost:${APP_PORT}"
+            emailext(
+                to: 'sebasnichr17@gmail.com',
+                subject: "Pipeline exitoso: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """El pipeline terminó correctamente.
+Proyecto: ${env.JOB_NAME}
+Ejecución: #${env.BUILD_NUMBER}
+Detalle: ${env.BUILD_URL}
+Aplicación: http://localhost:${env.APP_PORT}"""
+            )
         }
         failure {
             echo 'Pipeline fallido. Revisar el log de la etapa que falló.'
+            emailext(
+                to: 'sebasnichr17@gmail.com',
+                subject: "Pipeline FALLIDO: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """El pipeline falló.
+Proyecto: ${env.JOB_NAME}
+Ejecución: #${env.BUILD_NUMBER}
+Revisar el log: ${env.BUILD_URL}console"""
+            )
         }
     }
 }
